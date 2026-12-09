@@ -143,7 +143,13 @@ launch_one() {
 	msg "==> starting $label"
 	nohup "$bin" >>"$log" 2>&1 &
 	local new_pid=$!
-	sleep 1
+	# Poll briefly instead of a fixed one-second sleep: report an immediate
+	# startup failure fast, otherwise return as soon as it proves alive.
+	local waited=0
+	while [ "$waited" -lt 10 ] && kill -0 "$new_pid" 2>/dev/null; do
+		sleep 0.01
+		waited=$((waited + 1))
+	done
 	if ! kill -0 "$new_pid" 2>/dev/null; then
 		tail -n 30 "$log" >&2 2>/dev/null || true
 		die "$label exited immediately — see $log"
@@ -151,32 +157,44 @@ launch_one() {
 	msg "$label: started (pid $new_pid) — log: $log"
 }
 
-sudo_hint() {
-	if [ -x "$DEV_AUTH" ] && "$DEV_AUTH" --verify >/dev/null 2>&1; then
-		msg "auth: promptless writes OK (local dev credential cached)"
-	elif command -v pkcheck >/dev/null 2>&1 && pkcheck --process $$ --action-id org.msi_gc.control-hardware >/dev/null 2>&1; then
-		msg "auth: promptless hardware writes OK (Polkit rule active)"
-	elif sudo -n "$CLI_BIN" led list >/dev/null 2>&1; then
-		msg "auth: passwordless writes OK (sudoers fallback active)"
-	else
-		msg "auth: promptless writes not configured — run ./run.sh --auth-setup to cache credential"
+# Promptless-auth state, probed once per run and shared by ensure_auth/sudo_hint.
+AUTH_PROMPTLESS=""
+AUTH_HINT=""
+
+auth_probe() {
+	if [ -n "$AUTH_HINT" ]; then
+		return 0
 	fi
+	if [ -x "$DEV_AUTH" ] && "$DEV_AUTH" --verify >/dev/null 2>&1; then
+		AUTH_PROMPTLESS=1
+		AUTH_HINT="auth: promptless writes OK (local dev credential cached)"
+	elif command -v pkcheck >/dev/null 2>&1 && pkcheck --process $$ --action-id org.msi_gc.control-hardware >/dev/null 2>&1; then
+		AUTH_PROMPTLESS=1
+		AUTH_HINT="auth: promptless hardware writes OK (Polkit rule active)"
+	elif sudo -n "$CLI_BIN" led list >/dev/null 2>&1; then
+		AUTH_PROMPTLESS=1
+		AUTH_HINT="auth: passwordless writes OK (sudoers fallback active)"
+	else
+		AUTH_PROMPTLESS=0
+		AUTH_HINT="auth: promptless writes not configured — run ./run.sh --auth-setup to cache credential"
+	fi
+	return 0
+}
+
+sudo_hint() {
+	auth_probe
+	msg "$AUTH_HINT"
 }
 
 ensure_auth() {
-	if [ -x "$DEV_AUTH" ] && ! "$DEV_AUTH" --verify >/dev/null 2>&1; then
-		if command -v pkcheck >/dev/null 2>&1 && pkcheck --process $$ --action-id org.msi_gc.control-hardware >/dev/null 2>&1; then
-			return 0
-		fi
-		if sudo -n "$CLI_BIN" led list >/dev/null 2>&1; then
-			return 0
-		fi
-		if [ -t 0 ]; then
-			msg "==> Local dev authorization is not configured."
-			msg "    Caching credentials once will enable promptless writes across GUI and CLI."
-			"$DEV_AUTH" --setup || true
-		fi
+	auth_probe
+	[ "$AUTH_PROMPTLESS" = 1 ] && return 0
+	if [ -x "$DEV_AUTH" ] && [ -t 0 ]; then
+		msg "==> Local dev authorization is not configured."
+		msg "    Caching credentials once will enable promptless writes across GUI and CLI."
+		"$DEV_AUTH" --setup || true
 	fi
+	return 0
 }
 
 status_mode() {
