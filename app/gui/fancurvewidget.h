@@ -19,7 +19,7 @@ struct CurvePoint {
 
 /// Interactive fan curve chart widget modeled after official PC cooling utilities.
 /// Supports smooth point dragging with strict monotonicity, bounds clamping,
-/// dynamic readout tooltips, presets, and a live CPU temperature marker.
+/// dynamic readout tooltips, presets, and a live operating-point dot.
 class FanCurveWidget : public QWidget {
     Q_OBJECT
 public:

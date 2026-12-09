@@ -342,26 +342,11 @@ void FanCurveWidget::paintEvent(QPaintEvent *) {
         const int curDuty = dutyForTemp(m_liveTemp);
         const QPointF livePos = toWidgetPos(m_liveTemp, curDuty);
 
-        p.setPen(QPen(QColor(0, 210, 255, 180), 1, Qt::DashLine));
-        p.drawLine(QPointF(livePos.x(), plot.bottom()), livePos);
-        p.drawLine(QPointF(plot.left(), livePos.y()), livePos);
-
         p.setPen(QPen(QColor(0, 210, 255), 2));
         p.setBrush(QColor(0, 210, 255, 120));
         p.drawEllipse(livePos, 7, 7);
         p.setBrush(Qt::white);
         p.drawEllipse(livePos, 3, 3);
-
-        p.setPen(Qt::NoPen);
-        p.setBrush(QColor(10, 25, 40, 210));
-        QRectF liveBadge(livePos.x() - 32, livePos.y() - 24, 64, 18);
-        if (liveBadge.top() < plot.top()) liveBadge.moveTop(livePos.y() + 8);
-        if (liveBadge.left() < plot.left()) liveBadge.moveLeft(plot.left() + 4);
-        if (liveBadge.right() > plot.right()) liveBadge.moveRight(plot.right() - 4);
-        p.drawRoundedRect(liveBadge, 3, 3);
-        p.setPen(QColor(0, 210, 255));
-        p.setFont(tickFont);
-        p.drawText(liveBadge, Qt::AlignCenter, QStringLiteral("%1°C | %2%").arg(m_liveTemp).arg(curDuty));
     }
 
     for (int i = 0; i < m_points.size(); ++i) {
