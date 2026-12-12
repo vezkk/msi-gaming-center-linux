@@ -1001,8 +1001,6 @@ private slots:
         LedCliStub stub;
         FanTab tab;
         QVERIFY(tab.findChild<QPlainTextEdit *>() == nullptr);
-        tab.refresh();
-        tab.preview();
         QVERIFY(tab.findChild<QPlainTextEdit *>() == nullptr);
     }
 

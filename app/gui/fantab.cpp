@@ -66,20 +66,9 @@ FanTab::FanTab(QWidget *parent) : QWidget(parent) {
     telemetryRow->addStretch();
     layout->addLayout(telemetryRow);
 
-    // --- Row 4: Hardware Actions ---
-    auto *actionsRow = new QHBoxLayout();
-    m_refreshBtn = new QPushButton(tr("Refresh"), this);
-    auto *previewBtn = new QPushButton(tr("Preview (dry-run)"), this);
-
-    actionsRow->addWidget(m_refreshBtn);
-    actionsRow->addWidget(previewBtn);
-    actionsRow->addStretch();
-    layout->addLayout(actionsRow);
-
-    // Hardware status feedback
+    // Hardware status feedback; styled only once there is a message to show.
     m_hwStatus = new QLabel(this);
-    m_hwStatus->setStyleSheet(QStringLiteral("font-weight: bold; color: #00ff88; padding: 4px 8px; background-color: #1a221a; border: 1px solid #2e442e; border-radius: 4px;"));
-    m_hwStatus->setText(tr("Curve applies automatically after each change"));
+    m_hwStatus->hide();
     layout->addWidget(m_hwStatus);
 
     // --- Row 4: CLI Output / Log Console ---
@@ -110,10 +99,6 @@ FanTab::FanTab(QWidget *parent) : QWidget(parent) {
     m_telemetryTimer = new QTimer(this);
     m_telemetryTimer->setInterval(1500);
     connect(m_telemetryTimer, &QTimer::timeout, this, &FanTab::pollTelemetry);
-
-    // Hardware CLI actions
-    connect(m_refreshBtn, &QPushButton::clicked, this, &FanTab::refresh);
-    connect(previewBtn, &QPushButton::clicked, this, &FanTab::preview);
 }
 
 void FanTab::onCurveChanged() {
@@ -174,8 +159,9 @@ void FanTab::autoApply() {
     QString program;
     QStringList args;
     QString stdinData;
-    privilegedInvocation(applyArgs(false), program, args, stdinData);
+    privilegedInvocation(applyArgs(), program, args, stdinData);
     m_hwStatus->setText(tr("Applying curve…"));
+    m_hwStatus->show();
     QProcess *proc = applyProcess();
     proc->start(program, args);
     if (!stdinData.isEmpty()) {
@@ -193,13 +179,16 @@ void FanTab::onApplyFinished(int exitCode, QProcess::ExitStatus exitStatus) {
     if (out.contains(QStringLiteral("fan apply ok"))) {
         m_hwStatus->setStyleSheet(QStringLiteral("font-weight: bold; color: #00ff88; padding: 4px 8px; background-color: #1a221a; border: 1px solid #2e442e; border-radius: 4px;"));
         m_hwStatus->setText(tr("✓ Hardware curve applied (7 points written to NCT6685D Bank 11)"));
+        m_hwStatus->show();
     } else if (isAuthorizationError(out) || isAuthorizationError(err) ||
                (out.isEmpty() && !err.isEmpty()) || (out.startsWith(QStringLiteral("error:")))) {
         msigcClearPasswordCache();
         m_hwStatus->setStyleSheet(QStringLiteral("font-weight: bold; color: #ff5555; padding: 4px 8px; background-color: #2a1515; border: 1px solid #552222; border-radius: 4px;"));
         m_hwStatus->setText(tr("✗ Error: hardware control authorization required"));
+        m_hwStatus->show();
     } else {
         m_hwStatus->setText(out.left(80));
+        m_hwStatus->show();
     }
     if (m_applyPending) {
         m_applyPending = false;
@@ -324,27 +313,13 @@ void FanTab::ensureLogView() {
     qobject_cast<QVBoxLayout *>(layout())->addWidget(m_view);
 }
 
-void FanTab::refresh() {
-    if (!m_view) return;
-    m_view->setPlainText(msigcRunCli({QStringLiteral("fan"), QStringLiteral("status")}));
-}
-
-void FanTab::preview() {
-    if (!m_view) return;
-    m_view->setPlainText(msigcRunCli(applyArgs(true)));
-}
-
 void FanTab::setLogsVisible(bool on) {
     if (on) ensureLogView();
     if (m_view) m_view->setVisible(on);
-    m_refreshBtn->setEnabled(on);
-    if (on) refresh();
 }
 
-QStringList FanTab::applyArgs(bool dryRun) const {
-    QStringList a = {QStringLiteral("fan"), QStringLiteral("apply"),
-                     QStringLiteral("--custom-points=") + m_curve->toPointsString()};
-    if (dryRun) a += QStringLiteral("--dry-run");
-    else a += QStringLiteral("--allow-writes");
-    return a;
+QStringList FanTab::applyArgs() const {
+    return {QStringLiteral("fan"), QStringLiteral("apply"),
+            QStringLiteral("--custom-points=") + m_curve->toPointsString(),
+            QStringLiteral("--allow-writes")};
 }
