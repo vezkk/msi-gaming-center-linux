@@ -79,41 +79,12 @@ int main(int argc, char **argv) {
         msigcLogStartupApplyFailure(QStringLiteral("error: single-instance server unavailable"));
     }
 
-    // Replay saved LED/fan state to hardware after the event loop starts so
-    // the window opens immediately instead of waiting on privileged writes.
-    // Failures still reach the startup log, and a hidden start is revealed
-    // when an apply fails.
+    // Replay saved LED/fan state to hardware after the event loop starts, as
+    // child processes: the window opens and stays responsive even when a
+    // privileged write hangs. Failures reach the startup log, and a hidden
+    // start is revealed when an apply fails.
     QTimer::singleShot(0, &app, [&window, hidden] {
-        QStringList applyOutputs;
-        QSettings settings = msigcAppSettings();
-        if (settings.value(QStringLiteral("start/applyLed"), true).toBool()) {
-            const QString lastRgb = msigcLedLastRgb(QString());
-            if (!lastRgb.isEmpty()) {
-                applyOutputs << msigcRunSudoCli({QStringLiteral("led"), QStringLiteral("set"),
-                                                 QStringLiteral("--bus=superio"),
-                                                 QStringLiteral("--rgb=") + lastRgb,
-                                                 QStringLiteral("--mode=") + QString::number(msigcLedLastMode(0)),
-                                                 QStringLiteral("--allow-writes")});
-            }
-        }
-
-        if (settings.value(QStringLiteral("start/applyFan"), true).toBool()) {
-            const QString fanPoints = msigcFanLastPoints();
-            if (!fanPoints.isEmpty()) {
-                applyOutputs << msigcRunSudoCli({QStringLiteral("fan"), QStringLiteral("apply"),
-                                                 QStringLiteral("--custom-points=") + fanPoints,
-                                                 QStringLiteral("--allow-writes")});
-            }
-        }
-
-        bool anyFailure = false;
-        for (const QString &out : applyOutputs) {
-            if (msigcIsApplyFailure(out)) {
-                anyFailure = true;
-                msigcLogStartupApplyFailure(out);
-            }
-        }
-        if (anyFailure && hidden) window.show();
+        msigcApplySavedHardwareState(&window, hidden);
     });
 
     // Exit automation (each opt-in via Settings).

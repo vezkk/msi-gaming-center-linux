@@ -38,7 +38,6 @@ public:
 
 public slots:
     void refresh();
-    void tach();
     void preview();
     void setLogsVisible(bool on);
     /// Write the current curve to settings immediately (also done on quit).
