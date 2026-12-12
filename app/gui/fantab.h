@@ -37,8 +37,6 @@ public:
     FanCurveWidget *curveWidget() const { return m_curve; }
 
 public slots:
-    void refresh();
-    void preview();
     void setLogsVisible(bool on);
     /// Write the current curve to settings immediately (also done on quit).
     void persistCurve();
@@ -55,7 +53,7 @@ private slots:
     void onFanFinished(int exitCode, QProcess::ExitStatus exitStatus);
 
 private:
-    QStringList applyArgs(bool dryRun) const;
+    QStringList applyArgs() const;
     void ensureLogView();
     QProcess *applyProcess();
     QProcess *fanProcess();
@@ -73,7 +71,6 @@ private:
     bool m_curveDirty = false;
 
     QPlainTextEdit *m_view = nullptr;
-    QPushButton *m_refreshBtn = nullptr;
     QLabel *m_hwStatus = nullptr;
     QTimer *m_applyTimer = nullptr;
 };
