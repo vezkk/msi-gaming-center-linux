@@ -15,7 +15,6 @@
 #include <QPlainTextEdit>
 #include <QProcess>
 #include <QPushButton>
-#include <QRegularExpression>
 #include <QShowEvent>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -70,11 +69,9 @@ FanTab::FanTab(QWidget *parent) : QWidget(parent) {
     // --- Row 4: Hardware Actions ---
     auto *actionsRow = new QHBoxLayout();
     m_refreshBtn = new QPushButton(tr("Refresh"), this);
-    auto *tachBtn = new QPushButton(tr("Tach"), this);
     auto *previewBtn = new QPushButton(tr("Preview (dry-run)"), this);
 
     actionsRow->addWidget(m_refreshBtn);
-    actionsRow->addWidget(tachBtn);
     actionsRow->addWidget(previewBtn);
     actionsRow->addStretch();
     layout->addLayout(actionsRow);
@@ -116,7 +113,6 @@ FanTab::FanTab(QWidget *parent) : QWidget(parent) {
 
     // Hardware CLI actions
     connect(m_refreshBtn, &QPushButton::clicked, this, &FanTab::refresh);
-    connect(tachBtn, &QPushButton::clicked, this, &FanTab::tach);
     connect(previewBtn, &QPushButton::clicked, this, &FanTab::preview);
 }
 
@@ -331,21 +327,6 @@ void FanTab::ensureLogView() {
 void FanTab::refresh() {
     if (!m_view) return;
     m_view->setPlainText(msigcRunCli({QStringLiteral("fan"), QStringLiteral("status")}));
-}
-
-void FanTab::tach() {
-    if (!m_view) return;
-    const QString tachOut = msigcRunSudoCli({QStringLiteral("fan"), QStringLiteral("tach")}, this);
-    m_view->setPlainText(tachOut);
-    QRegularExpression re(QStringLiteral("fan1:\\s*count=\\s*(\\d+).*?pwm=\\s*(\\d+)\\s*\\((\\d+)%\\)"));
-    auto m = re.match(tachOut);
-    if (m.hasMatch() && m_hwStatus) {
-        m_hwStatus->setStyleSheet(QStringLiteral("font-weight: bold; color: #00d2ff; padding: 4px 8px; background-color: #142028; border: 1px solid #1e3a4b; border-radius: 4px;"));
-        m_hwStatus->setText(tr("Live Tach: Fan1 at %1% PWM (%2 count / raw PWM %3)")
-                                .arg(m.captured(3))
-                                .arg(m.captured(1))
-                                .arg(m.captured(2)));
-    }
 }
 
 void FanTab::preview() {

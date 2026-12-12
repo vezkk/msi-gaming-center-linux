@@ -2,6 +2,7 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QCoreApplication>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileSystemWatcher>
 #include <QGroupBox>
@@ -352,6 +353,37 @@ private slots:
 
         if (oldCache.isEmpty()) qunsetenv("XDG_CACHE_HOME");
         else qputenv("XDG_CACHE_HOME", oldCache);
+    }
+
+    // A slow privileged write must not block the caller: the apply runs as
+    // child processes on the event loop, so control returns immediately.
+    void testStartupApplyDoesNotBlock() {
+        LedCliStub stub;
+        qputenv("MSI_GC_DEV_AUTH", "/bin/false"); // no cached password: sudo -n
+        const QString origFan = msigcFanLastPoints();
+        const QString origLed = msigcLedLastRgb(QString());
+        msigcSetFanLastPoints(QStringLiteral("0:10,50:50,95:90"));
+        QSettings s = msigcAppSettings();
+        const QVariant origLedOn = s.value(QStringLiteral("start/applyLed"));
+        const QVariant origFanOn = s.value(QStringLiteral("start/applyFan"));
+        s.setValue(QStringLiteral("start/applyLed"), false);
+        s.setValue(QStringLiteral("start/applyFan"), true);
+        s.sync();
+        {
+            QWidget window;
+            QElapsedTimer timer;
+            timer.start();
+            msigcApplySavedHardwareState(&window, false);
+            QVERIFY2(timer.elapsed() < 1000, "startup apply blocked the caller");
+            QTRY_VERIFY_WITH_TIMEOUT(stub.calls().contains(QStringLiteral("fan apply")), 5000);
+        }
+        if (origLedOn.isValid()) s.setValue(QStringLiteral("start/applyLed"), origLedOn);
+        else s.remove(QStringLiteral("start/applyLed"));
+        if (origFanOn.isValid()) s.setValue(QStringLiteral("start/applyFan"), origFanOn);
+        else s.remove(QStringLiteral("start/applyFan"));
+        s.sync();
+        msigcSetFanLastPoints(origFan);
+        msigcSetLedLast(origLed, msigcLedLastMode());
     }
 
     // --- ToggleSwitch Tests ---
@@ -971,7 +1003,6 @@ private slots:
         QVERIFY(tab.findChild<QPlainTextEdit *>() == nullptr);
         tab.refresh();
         tab.preview();
-        tab.tach();
         QVERIFY(tab.findChild<QPlainTextEdit *>() == nullptr);
     }
 

@@ -5,6 +5,8 @@
 #include <QString>
 #include <QStringList>
 
+class QWidget;
+
 /// True when the GUI was launched by the XDG autostart entry.
 bool msigcStartHiddenRequested(const QStringList &args);
 
@@ -19,5 +21,10 @@ bool msigcIsApplyFailure(const QString &output);
 
 /// Hidden starts stay hidden unless an apply failed or no server is available.
 bool msigcShouldRevealWindow(bool hidden, const QStringList &applyOutputs);
+
+/// Replay the saved LED/fan state to hardware without blocking the GUI thread:
+/// each privileged write runs as a child process with a hard timeout. Failures
+/// reach the startup log, and a hidden start is revealed when an apply fails.
+void msigcApplySavedHardwareState(QWidget *window, bool hidden);
 
 #endif // MSIGC_STARTUP_H
