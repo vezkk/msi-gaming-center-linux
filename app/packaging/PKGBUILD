@@ -14,6 +14,7 @@ install=msi-gc.install
 package() {
   cd "$srcdir/msi-gc-${pkgver}-x86_64"
 
+  install -Dm0755 usr/bin/msi "$pkgdir/usr/bin/msi"
   install -Dm0755 usr/bin/msi-gc "$pkgdir/usr/bin/msi-gc"
   install -Dm0755 usr/bin/msi-gc-gui "$pkgdir/usr/bin/msi-gc-gui"
 

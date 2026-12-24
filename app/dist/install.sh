@@ -25,6 +25,7 @@ DIST_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$DIST_DIR/.." && pwd)"
 
 CLI_BIN="$PROJECT_ROOT/target/release/msi-gc"
+MSI_BIN="$PROJECT_ROOT/target/release/msi"
 GUI_BIN="$PROJECT_ROOT/gui/build/msi-gc-gui"
 UDEV_RULE="$PROJECT_ROOT/udev/90-msi-gc.rules"
 DESKTOP_FILE="$DIST_DIR/msi-gc.desktop"
@@ -39,10 +40,11 @@ WRAPPER_DIR="/usr/local/bin"
 echo "== msi-gc-gui installer =="
 echo "prefix:     $PREFIX"
 echo "cli bin:    $CLI_BIN"
+echo "msi bin:    $MSI_BIN"
 echo "gui bin:    $GUI_BIN"
 
 # ---- sanity checks ----
-for b in "$CLI_BIN" "$GUI_BIN"; do
+for b in "$CLI_BIN" "$MSI_BIN" "$GUI_BIN"; do
   if [[ ! -x "$b" ]]; then
     echo "ERROR: missing or not executable: $b" >&2
     echo "  Build first: cd $PROJECT_ROOT/app && cargo build --release && (cd gui && qmake6 && make)" >&2
@@ -58,6 +60,7 @@ fi
 # ---- 1. install binaries ----
 echo "-> installing binaries to $PREFIX/bin"
 install -d -m 0755 "$PREFIX/bin"
+install -m 0755 "$MSI_BIN"  "$PREFIX/bin/msi"
 install -m 0755 "$CLI_BIN"  "$PREFIX/bin/msi-gc"
 install -m 0755 "$GUI_BIN"  "$PREFIX/bin/msi-gc-gui"
 
@@ -73,7 +76,8 @@ exec "$PREFIX/bin/msi-gc-gui" "\$@"
 EOF
 chmod 0755 "$WRAPPER_DIR/msi-gc-gui"
 
-# CLI convenience symlink (writes need sudo, reads are fine as user)
+# CLI convenience symlinks (friendly `msi` and explicit `msi-gc`)
+ln -sf "$PREFIX/bin/msi" "$WRAPPER_DIR/msi"
 ln -sf "$PREFIX/bin/msi-gc" "$WRAPPER_DIR/msi-gc"
 
 # ---- 3. sudoers rule (GUI elevates per-command via sudo -n) ----
@@ -146,8 +150,9 @@ fi
 echo ""
 echo "== Install complete =="
 echo "Launch:  msi-gc-gui   (from your menu or terminal)"
-echo "CLI:     msi-gc       (reads: no sudo; writes: sudo msi-gc ...)"
-echo "Uninstall: sudo rm -rf $PREFIX/bin/msi-gc $PREFIX/bin/msi-gc-gui"
-echo "           sudo rm -f $WRAPPER_DIR/msi-gc-gui $WRAPPER_DIR/msi-gc"
+echo "CLI:     msi          (e.g. msi led red, msi fan silent, msi fan full speed)"
+echo "         msi-gc       (explicit backend; writes: sudo msi-gc ...)"
+echo "Uninstall: sudo rm -rf $PREFIX/bin/msi $PREFIX/bin/msi-gc $PREFIX/bin/msi-gc-gui"
+echo "           sudo rm -f $WRAPPER_DIR/msi-gc-gui $WRAPPER_DIR/msi $WRAPPER_DIR/msi-gc"
 echo "           sudo rm -f $SUDOERS_DIR/msi-gc $UDEV_DIR/90-msi-gc.rules"
 echo "           sudo rm -f $DESKTOP_DIR/msi-gc.desktop $AUTOSTART_DIR/msi-gc.desktop"

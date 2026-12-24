@@ -145,3 +145,82 @@ fn test_cli_fan_status_alias() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(!stderr.contains("unknown fan subcommand: status"));
 }
+
+#[test]
+fn test_msi_led_named_color_dry_run() {
+    let output = Command::new(env!("CARGO_BIN_EXE_msi"))
+        .args(["led", "RED", "--dry-run"])
+        .output()
+        .expect("failed to execute msi");
+    assert!(output.status.success());
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("dry-run superio set"));
+    assert!(stdout.contains("W(0xA01,02); W(0xA02,ff)"));
+    assert!(stdout.contains("W(0xA01,04); W(0xA02,00)"));
+}
+
+#[test]
+fn test_msi_led_on_off_dry_run() {
+    let output = Command::new(env!("CARGO_BIN_EXE_msi"))
+        .args(["led", "off", "--dry-run"])
+        .output()
+        .expect("failed to execute msi");
+    assert!(output.status.success());
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("dry-run superio led off"));
+
+    let output = Command::new(env!("CARGO_BIN_EXE_msi"))
+        .args(["led", "on", "--dry-run"])
+        .output()
+        .expect("failed to execute msi");
+    assert!(output.status.success());
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("dry-run superio led on"));
+}
+
+#[test]
+fn test_msi_hdd_led_dry_run() {
+    let output = Command::new(env!("CARGO_BIN_EXE_msi"))
+        .args(["HDD", "led", "off", "--dry-run"])
+        .output()
+        .expect("failed to execute msi");
+    assert!(output.status.success());
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("dry-run hdd off"));
+}
+
+#[test]
+fn test_msi_fan_presets_dry_run() {
+    for (args, expected) in [
+        (vec!["fan", "silent", "--dry-run"], "Silent"),
+        (vec!["fan", "gaming", "--dry-run"], "Gaming"),
+        (vec!["fan", "full", "speed", "--dry-run"], "FullSpeed"),
+        (vec!["fan", "full-speed", "--dry-run"], "FullSpeed"),
+        (vec!["fan", "balanced", "--dry-run"], "Balanced"),
+        (vec!["fan", "performance", "--dry-run"], "Performance"),
+    ] {
+        let output = Command::new(env!("CARGO_BIN_EXE_msi"))
+            .args(args)
+            .output()
+            .expect("failed to execute msi");
+        assert!(output.status.success());
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(stdout.contains("dry-run fan apply"), "stdout={stdout}");
+        assert!(stdout.contains(expected), "stdout={stdout}");
+    }
+}
+
+#[test]
+fn test_msi_bad_color_exit_code_2() {
+    let output = Command::new(env!("CARGO_BIN_EXE_msi"))
+        .args(["led", "notacolor"])
+        .output()
+        .expect("failed to execute msi");
+    assert_eq!(output.status.code(), Some(2));
+
+    let output = Command::new(env!("CARGO_BIN_EXE_msi"))
+        .args(["fan", "turbo"])
+        .output()
+        .expect("failed to execute msi");
+    assert_eq!(output.status.code(), Some(2));
+}

@@ -26,6 +26,7 @@ mkdir -p %{buildroot}%{_prefix}/lib/systemd/system
 mkdir -p %{buildroot}%{_prefix}/lib/modules-load.d
 mkdir -p %{buildroot}%{_datadir}/doc/msi-gc
 
+install -m 0755 usr/bin/msi %{buildroot}%{_bindir}/msi
 install -m 0755 usr/bin/msi-gc %{buildroot}%{_bindir}/msi-gc
 install -m 0755 usr/bin/msi-gc-gui %{buildroot}%{_bindir}/msi-gc-gui
 install -m 0644 usr/share/applications/msi-gc.desktop %{buildroot}%{_datadir}/applications/
@@ -52,6 +53,7 @@ if [ $1 -eq 0 ]; then
 fi
 
 %files
+%{_bindir}/msi
 %{_bindir}/msi-gc
 %{_bindir}/msi-gc-gui
 %{_datadir}/applications/msi-gc.desktop

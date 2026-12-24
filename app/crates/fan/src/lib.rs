@@ -243,12 +243,56 @@ pub fn preset_full_speed() -> FanCurve {
     }
 }
 
+pub fn preset_gaming() -> FanCurve {
+    FanCurve {
+        knob_mode: "Gaming".to_string(),
+        name_type: "Cpu".to_string(),
+        points: vec![
+            FanCurvePoint {
+                temperature: 50,
+                duty: 20,
+            },
+            FanCurvePoint {
+                temperature: 66,
+                duty: 40,
+            },
+            FanCurvePoint {
+                temperature: 82,
+                duty: 45,
+            },
+            FanCurvePoint {
+                temperature: 84,
+                duty: 60,
+            },
+            FanCurvePoint {
+                temperature: 88,
+                duty: 70,
+            },
+            FanCurvePoint {
+                temperature: 90,
+                duty: 75,
+            },
+            FanCurvePoint {
+                temperature: 95,
+                duty: 100,
+            },
+        ],
+        critical: Some(FanCurvePoint {
+            temperature: 99,
+            duty: 100,
+        }),
+    }
+}
+
 pub fn preset_by_name(name: &str) -> Option<FanCurve> {
-    match name.to_lowercase().as_str() {
+    match name.trim().to_lowercase().as_str() {
         "silent" => Some(preset_silent()),
         "balanced" => Some(preset_balanced()),
-        "performance" => Some(preset_performance()),
-        "fullspeed" | "full_speed" | "full" | "max" => Some(preset_full_speed()),
+        "performance" | "perf" => Some(preset_performance()),
+        "gaming" | "oem_gaming" | "oem-gaming" | "oem gaming" => Some(preset_gaming()),
+        "fullspeed" | "full_speed" | "full-speed" | "full speed" | "full" | "max" | "maximum" => {
+            Some(preset_full_speed())
+        }
         _ => None,
     }
 }
@@ -708,6 +752,7 @@ mod tests {
             preset_balanced(),
             preset_performance(),
             preset_full_speed(),
+            preset_gaming(),
         ] {
             validate_curve(&preset.points).unwrap();
             assert_eq!(
@@ -723,6 +768,8 @@ mod tests {
         assert!(preset_by_name("balanced").is_some());
         assert!(preset_by_name("performance").is_some());
         assert!(preset_by_name("fullspeed").is_some());
+        assert!(preset_by_name("full speed").is_some());
+        assert!(preset_by_name("gaming").is_some());
         assert!(preset_by_name("unknown").is_none());
     }
 

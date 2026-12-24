@@ -23,6 +23,7 @@ esac
 
 # Verify every source input before writing anything.
 require() { [ -f "$1" ] || die "missing required input: $1"; }
+require "$APP/target/release/msi"
 require "$APP/target/release/msi-gc"
 require "$APP/gui/build/msi-gc-gui"
 require "$APP/packaging/msi-gc.desktop"
@@ -55,6 +56,7 @@ mkdir -p \
   "$OUT/usr/lib/modules-load.d" \
   "$OUT/usr/share/doc/msi-gc"
 
+install -m 0755 "$APP/target/release/msi" "$OUT/usr/bin/msi"
 install -m 0755 "$APP/target/release/msi-gc" "$OUT/usr/bin/msi-gc"
 install -m 0755 "$APP/gui/build/msi-gc-gui" "$OUT/usr/bin/msi-gc-gui"
 
