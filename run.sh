@@ -135,6 +135,32 @@ stop_it() {
 	msg "$label: stopped (pid ${pids//$'\n'/ })"
 }
 
+# Install a per-user desktop entry for the dev GUI binary so Wayland/KDE can
+# match the window (app_id "msi-gc") to its entry and icon instead of showing
+# the generic Wayland logo. Harmless if it cannot be written.
+ensure_desktop_entry() {
+	local apps_dir="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+	local target="$apps_dir/msi-gc.desktop"
+	mkdir -p "$apps_dir" 2>/dev/null || return 0
+	cat > "$target" 2>/dev/null <<EOF || return 0
+[Desktop Entry]
+Name=MSI Gaming Center (Linux)
+GenericName=MSI PC LED & Fan Control
+Comment=Control LEDs and fan curves on MSI gaming PCs (native Linux port)
+Exec=$GUI_BIN
+Icon=preferences-system
+Type=Application
+Categories=Settings;HardwareSettings;System;
+Terminal=false
+StartupNotify=true
+Keywords=msi;led;fan;rgb;gaming;center;
+EOF
+	chmod 0644 "$target" 2>/dev/null || true
+	if command -v update-desktop-database >/dev/null 2>&1; then
+		update-desktop-database "$apps_dir" >/dev/null 2>&1 || true
+	fi
+}
+
 launch_one() {
 	local bin="$1" label="$2"
 	local log="$LOG_DIR/launch-$label.log"
@@ -280,6 +306,7 @@ case "$MODE" in
 		if [ "$BUILD" = 1 ] || is_stale "$GUI_BIN" "$APP/gui" "$APP/sudohelper.h"; then
 			build_gui
 		fi
+		ensure_desktop_entry
 		launch_one "$GUI_BIN" gui
 		sudo_hint
 		;;

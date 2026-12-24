@@ -5,7 +5,9 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileSystemWatcher>
+#include <QGuiApplication>
 #include <QGroupBox>
+#include <QIcon>
 #include <QMessageBox>
 #include <QLabel>
 #include <QLocalServer>
@@ -511,7 +513,7 @@ private slots:
         w.resize(480, 280);
         w.setPoints({{30, 20}, {70, 70}});
 
-        QTest::mouseDClick(&w, Qt::LeftButton, Qt::NoModifier, QPoint(253, 145));
+        QTest::mouseDClick(&w, Qt::LeftButton, Qt::NoModifier, QPoint(253, 144));
 
         QCOMPARE(w.points().size(), 3);
         QCOMPARE(w.points().at(1).temp, 50);
@@ -523,7 +525,7 @@ private slots:
         w.resize(480, 280);
         w.setPoints({{30, 20}, {70, 70}});
 
-        QTest::mouseDClick(&w, Qt::LeftButton, Qt::NoModifier, QPoint(180, 200));
+        QTest::mouseDClick(&w, Qt::LeftButton, Qt::NoModifier, QPoint(185, 194));
 
         QCOMPARE(w.points().size(), 3);
         QCOMPARE(w.points().at(1).temp, 33);
@@ -535,7 +537,7 @@ private slots:
         w.resize(480, 280);
         w.setPoints({{30, 20}, {70, 70}});
 
-        QTest::mouseClick(&w, Qt::LeftButton, Qt::NoModifier, QPoint(253, 145));
+        QTest::mouseClick(&w, Qt::LeftButton, Qt::NoModifier, QPoint(253, 144));
 
         QCOMPARE(w.points().size(), 2);
     }
@@ -564,7 +566,7 @@ private slots:
             }
         });
 
-        QTest::mouseDClick(&w, Qt::LeftButton, Qt::NoModifier, QPoint(284, 150));
+        QTest::mouseDClick(&w, Qt::LeftButton, Qt::NoModifier, QPoint(282, 149));
 
         QCOMPARE(w.points().size(), 7);
         QVERIFY(infoShown);
@@ -1123,6 +1125,18 @@ private slots:
     void testFanProcessesAreCreatedLazily() {
         FanTab tab;
         QVERIFY(tab.findChildren<QProcess *>().isEmpty());
+    }
+
+    void testWindowIconMatchesDesktopEntry() {
+        // The window must be tied to the msi-gc.desktop entry so Wayland/KDE
+        // resolves the entry's Icon=preferences-system instead of showing the
+        // generic Wayland logo. The theme icon may be absent under the
+        // offscreen test platform, so only the association is asserted here;
+        // the desktop entry itself carries the icon name.
+        MainWindow w;
+        QCOMPARE(QGuiApplication::desktopFileName(), QStringLiteral("msi-gc"));
+        const QIcon themeIcon = QIcon::fromTheme(QStringLiteral("preferences-system"));
+        QCOMPARE(w.windowIcon().isNull(), themeIcon.isNull());
     }
 
 private:

@@ -33,42 +33,39 @@
 LedTab::LedTab(QWidget *parent) : QWidget(parent) {
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(12, 12, 12, 12);
-    layout->setSpacing(12);
+    layout->setSpacing(8);
 
-    // ---- Power: one form, one switch system ----
+    // Two chip blocks side by side keep the page short without widening it:
+    // the controls stack above them and every block stays one level deep.
+    auto *columns = new QHBoxLayout();
+    columns->setSpacing(8);
+
+    // ---- Power: one row, one switch system ----
     auto *power = new QGroupBox(tr("Power"), this);
-    auto *powerForm = new QFormLayout(power);
-    powerForm->setSpacing(6);
-    powerForm->setFieldGrowthPolicy(QFormLayout::FieldsStayAtSizeHint);
-
-    auto makePowerRow = [](QWidget *parent, ToggleSwitch *sw, QLabel *state) {
-        auto *row = new QWidget(parent);
-        auto *rowLayout = new QHBoxLayout(row);
-        rowLayout->setContentsMargins(0, 0, 0, 0);
-        rowLayout->setSpacing(8);
-        rowLayout->addWidget(sw);
-        rowLayout->addWidget(state);
-        rowLayout->addStretch();
-        return row;
-    };
+    auto *powerRow = new QHBoxLayout(power);
+    powerRow->setSpacing(8);
 
     m_rgbToggle = new ToggleSwitch(power);
-    m_rgbToggle->setText(tr("RGB Lights"));
     m_rgbToggle->setAccessibleName(tr("RGB Lights"));
     m_rgbToggle->setToolTip(tr("Turn RGB lights on/off"));
     auto *rgbLabel = new QLabel(tr("&RGB Lights:"), power);
     rgbLabel->setBuddy(m_rgbToggle);
     m_rgbState = new QLabel(tr("Off"), power);
-    powerForm->addRow(rgbLabel, makePowerRow(power, m_rgbToggle, m_rgbState));
+    powerRow->addWidget(rgbLabel);
+    powerRow->addWidget(m_rgbToggle);
+    powerRow->addWidget(m_rgbState);
 
     m_hddToggle = new ToggleSwitch(power);
-    m_hddToggle->setText(tr("HDD Activity"));
     m_hddToggle->setAccessibleName(tr("HDD Activity"));
     m_hddToggle->setToolTip(tr("Turn HDD activity LED on/off"));
     auto *hddLabel = new QLabel(tr("&HDD Activity:"), power);
     hddLabel->setBuddy(m_hddToggle);
     m_hddState = new QLabel(tr("Off"), power);
-    powerForm->addRow(hddLabel, makePowerRow(power, m_hddToggle, m_hddState));
+    powerRow->addSpacing(12);
+    powerRow->addWidget(hddLabel);
+    powerRow->addWidget(m_hddToggle);
+    powerRow->addWidget(m_hddState);
+    powerRow->addStretch();
 
     // Fix state-label width to the wider of On/Off so toggling never
     // reflows the row (translations included).
@@ -82,27 +79,28 @@ LedTab::LedTab(QWidget *parent) : QWidget(parent) {
     updateToggleStyle(m_rgbToggle, m_rgbState, false);
     updateToggleStyle(m_hddToggle, m_hddState, false);
 
-    // ---- Colour: one source, one large preview, one picker ----
+    // ---- Colour: two short rows instead of one wide one ----
     auto *colour = new QGroupBox(tr("Colour"), this);
     auto *colourLayout = new QVBoxLayout(colour);
     colourLayout->setSpacing(6);
 
-    auto *swatchRow = new QHBoxLayout();
+    auto *colourRow = new QHBoxLayout();
+    colourRow->setSpacing(6);
     m_swatch = new QLabel(colour);
     m_swatch->setObjectName(QStringLiteral("ledSwatch"));
-    m_swatch->setFixedSize(96, 40);
+    m_swatch->setFixedSize(48, 24);
     m_hexLabel = new QLabel(QStringLiteral("#400000"), colour);
     m_hexLabel->setObjectName(QStringLiteral("ledHex"));
-    m_hexLabel->setMinimumWidth(72);
+    m_hexLabel->setMinimumWidth(60);
     m_hexLabel->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
-    auto *pickBtn = new QPushButton(tr("Pick colour…"), colour);
+    auto *pickBtn = new QPushButton(tr("Pick…"), colour);
     pickBtn->setCursor(Qt::PointingHandCursor);
     pickBtn->setStyleSheet(buttonStyle(false, false));
-    swatchRow->addWidget(m_swatch);
-    swatchRow->addWidget(m_hexLabel);
-    swatchRow->addWidget(pickBtn);
-    swatchRow->addStretch();
-    colourLayout->addLayout(swatchRow);
+    colourRow->addWidget(m_swatch);
+    colourRow->addWidget(m_hexLabel);
+    colourRow->addWidget(pickBtn);
+    colourRow->addStretch();
+    colourLayout->addLayout(colourRow);
 
     // Device and effect live together: one row, one button system.
     auto *modeRow = new QHBoxLayout();
@@ -114,7 +112,7 @@ LedTab::LedTab(QWidget *parent) : QWidget(parent) {
     busLabel->setBuddy(m_bus);
     modeRow->addWidget(busLabel);
     modeRow->addWidget(m_bus);
-    modeRow->addSpacing(12);
+    modeRow->addSpacing(6);
     modeRow->addWidget(new QLabel(tr("Effect:"), colour));
 
     static const struct {
@@ -144,7 +142,7 @@ LedTab::LedTab(QWidget *parent) : QWidget(parent) {
     // ---- Quick colours: swatch chips, guidance in tooltips ----
     auto *qcGroup = new QGroupBox(tr("Quick colours"), this);
     auto *qc = new QGridLayout(qcGroup);
-    qc->setSpacing(6);
+    qc->setSpacing(4);
     static const struct { const char *name; int r, g, b; } quick[] = {
         {"Red", 255, 0, 0}, {"Green", 0, 255, 0}, {"Blue", 0, 0, 255},
         {"White", 255, 255, 255}, {"Yellow", 255, 255, 0},
@@ -160,12 +158,12 @@ LedTab::LedTab(QWidget *parent) : QWidget(parent) {
         connect(btn, &QPushButton::clicked, this, [this, c] { changeColor(c, 0); });
         qc->addWidget(btn, i / cols, i % cols);
     }
-    layout->addWidget(qcGroup);
+    columns->addWidget(qcGroup);
 
     // ---- Saved colours: same chips, no "Empty N" printed on the surface ----
     auto *favGroup = new QGroupBox(tr("Saved colours"), this);
     m_favGrid = new QGridLayout(favGroup);
-    m_favGrid->setSpacing(6);
+    m_favGrid->setSpacing(4);
     m_favGrid->setColumnStretch(cols, 1);
     for (int i = 0; i < 10; ++i) {
         m_favs[i].used = false;
@@ -179,7 +177,8 @@ LedTab::LedTab(QWidget *parent) : QWidget(parent) {
                 [this, i](const QPoint &pos) { favoriteContextMenu(i, pos); });
         m_favGrid->addWidget(m_favBtns[i], i / cols, i % cols);
     }
-    layout->addWidget(favGroup);
+    columns->addWidget(favGroup);
+    layout->addLayout(columns);
 
     // ---- Status: one line, palette text only ----
     m_statusLabel = new QLabel(this);
