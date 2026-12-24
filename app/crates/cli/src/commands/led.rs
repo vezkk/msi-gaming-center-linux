@@ -418,9 +418,7 @@ fn execute_hdd(args: &CliArgs, on: bool) -> i32 {
                 EXIT_SUCCESS
             }
             Ok(v) => {
-                eprintln!(
-                    "hdd led incomplete: want hdd_on={on} got reg22=0x{v:02x}"
-                );
+                eprintln!("hdd led incomplete: want hdd_on={on} got reg22=0x{v:02x}");
                 EXIT_RUNTIME_ERROR
             }
             Err(e) => {
