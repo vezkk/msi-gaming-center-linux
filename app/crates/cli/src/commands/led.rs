@@ -408,10 +408,26 @@ fn execute_hdd(args: &CliArgs, on: bool) -> i32 {
         }
     };
     match sio_dev.set_hdd_led(gate, on) {
-        Ok(()) => {
-            emit(&format!("hdd led {}\n", if on { "on" } else { "off" }));
-            EXIT_SUCCESS
-        }
+        Ok(()) => match sio_dev.read_bank_reg(8, 0x22) {
+            Ok(v) if sio::hdd_led_enabled_from_reg(v) == on => {
+                emit(&format!(
+                    "hdd led {} ok, reg22=0x{v:02x} verify_hdd_{}=true\n",
+                    if on { "on" } else { "off" },
+                    if on { "on" } else { "off" }
+                ));
+                EXIT_SUCCESS
+            }
+            Ok(v) => {
+                eprintln!(
+                    "hdd led incomplete: want hdd_on={on} got reg22=0x{v:02x}"
+                );
+                EXIT_RUNTIME_ERROR
+            }
+            Err(e) => {
+                eprintln!("hdd led applied but read-back failed: {e}");
+                EXIT_RUNTIME_ERROR
+            }
+        },
         Err(e) => {
             eprintln!("led hdd failed: {e}");
             EXIT_RUNTIME_ERROR

@@ -272,7 +272,9 @@ QString msigcRunCli(const QStringList &args) {
 
 MsigcLedStatus msigcQueryLedStatus(const QString &bus) {
     MsigcLedStatus res;
-    QString out = msigcRunCli({QStringLiteral("led"), QStringLiteral("status"), QStringLiteral("--bus=") + bus});
+    QString out = msigcRunSudoCli({QStringLiteral("led"), QStringLiteral("status"),
+                                   QStringLiteral("--bus=") + bus},
+                                  nullptr, false);
 
     if (out.startsWith(QStringLiteral("bus="))) {
         const QStringList tokens = out.split(QLatin1Char(' '), Qt::SkipEmptyParts);
@@ -308,7 +310,9 @@ MsigcLedStatus msigcQueryLedStatus(const QString &bus) {
             res.valid = true;
             msigcSetLedRgbOn(res.rgbOn);
             msigcSetLedHddOn(res.hddOn);
-            if (res.color.isValid()) {
+            // An off LED reads color black and mode static; never let that
+            // erase the color/effect the user last had lit.
+            if (res.rgbOn && res.color.isValid() && res.color != QColor(0, 0, 0)) {
                 msigcSetLedLast(res.color.name(), res.mode);
             }
             return res;
@@ -444,12 +448,13 @@ bool msigcHasPolkit() {
     return hasPkexec && hasBinary;
 }
 
-QString msigcRunSudoCli(const QStringList &args, QWidget *parent) {
+QString msigcRunSudoCli(const QStringList &args, QWidget *parent, bool promptIfNeeded) {
     const QString targetBin = msigcSudoCliPath();
     QString cachedPass = msigcGetCachedPassword();
 
     const bool isPackagedPolkit = msigcHasPolkit() && (std::getenv("MSI_GC_BIN") == nullptr);
-    if (cachedPass.isEmpty() && !isPackagedPolkit && !msigcFindDevAuthScript().isEmpty()) {
+    if (promptIfNeeded && cachedPass.isEmpty() && !isPackagedPolkit
+        && !msigcFindDevAuthScript().isEmpty()) {
         if (msigcPromptAndCachePassword(parent)) {
             cachedPass = msigcGetCachedPassword();
         }

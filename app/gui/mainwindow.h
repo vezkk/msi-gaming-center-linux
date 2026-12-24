@@ -21,6 +21,8 @@ public:
     FanTab *fanTab() const { return m_fans; }
     LedTab *ledTab();
     SettingsTab *settingsTab();
+    /// Re-read the LED hardware state into the LED tab if it has been created.
+    void refreshLedState();
 
 private slots:
     void onTabChanged(int index);

@@ -2,8 +2,8 @@
 // msi-gc authorization helper: native Polkit (pkexec) integration with
 // silent authorization for active desktop sessions, zero password scraping.
 //
-// Reads (sensors, fan tach, led list, probe) run unprivileged via runCli().
-// Writes (LED on/off, HDD, color, fan apply) elevate via runSudoCli().
+// Unprivileged reads (sensors, fan tach, led list, probe) run via runCli().
+// Super-IO LED status reads /dev/port and elevates like writes via runSudoCli().
 
 #ifndef MSIGC_SUDO_HELPER_H
 #define MSIGC_SUDO_HELPER_H
@@ -58,6 +58,7 @@ QString msigcGetCachedPassword();
 void msigcClearPasswordCache();
 bool msigcPromptAndCachePassword(QWidget *parent = nullptr);
 bool msigcHasPolkit();
-QString msigcRunSudoCli(const QStringList &args, QWidget *parent = nullptr);
+QString msigcRunSudoCli(const QStringList &args, QWidget *parent = nullptr,
+                        bool promptIfNeeded = true);
 
 #endif // MSIGC_SUDO_HELPER_H
