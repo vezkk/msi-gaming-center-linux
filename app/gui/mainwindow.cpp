@@ -6,6 +6,8 @@
 
 #include "../sudohelper.h"
 
+#include <QGuiApplication>
+#include <QIcon>
 #include <QSettings>
 #include <QSignalBlocker>
 #include <QTabWidget>
@@ -13,6 +15,13 @@
 
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     setWindowTitle(QStringLiteral("MSI Gaming Center Linux"));
+    // Tie the window to the installed msi-gc.desktop entry (Icon=
+    // preferences-system) so Wayland/KDE shows that icon instead of the
+    // generic Wayland logo.
+    QGuiApplication::setDesktopFileName(QStringLiteral("msi-gc"));
+    const QIcon icon = QIcon::fromTheme(QStringLiteral("preferences-system"));
+    QGuiApplication::setWindowIcon(icon);
+    setWindowIcon(icon);
 
     m_tabs = new QTabWidget(this);
 

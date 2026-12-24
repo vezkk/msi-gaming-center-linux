@@ -75,7 +75,7 @@ private:
     const qreal m_leftMargin = 45;
     const qreal m_rightMargin = 20;
     const qreal m_topMargin = 22;
-    const qreal m_bottomMargin = 35;
+    const qreal m_bottomMargin = 52;
 };
 
 #endif // MSIGC_FANCURVEWIDGET_H

@@ -13,7 +13,7 @@
 #include <cmath>
 
 FanCurveWidget::FanCurveWidget(QWidget *parent) : QWidget(parent) {
-    setMinimumSize(480, 280);
+    setMinimumSize(480, 297);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     setMouseTracking(true);
     setFocusPolicy(Qt::StrongFocus);
@@ -186,14 +186,21 @@ QRectF FanCurveWidget::plotArea() const {
 }
 
 QPointF FanCurveWidget::toWidgetPos(int temp, int duty) const {
-    QRectF r = plotArea();
+    // Keep curve handles inside the plot border, so extreme points (0%/100%,
+    // 0°C/100°C) render as whole circles instead of half-clipped dots. The
+    // value mapping stays linear between the inset edges.
+    const qreal xPad = 10.0;
+    const qreal yPad = 10.0;
+    QRectF r = plotArea().adjusted(xPad, yPad, -xPad, -yPad);
     qreal x = r.left() + (static_cast<qreal>(temp) / 100.0) * r.width();
     qreal y = r.bottom() - (static_cast<qreal>(duty) / 100.0) * r.height();
     return QPointF(x, y);
 }
 
 void FanCurveWidget::fromWidgetPos(const QPointF &pos, int &temp, int &duty) const {
-    QRectF r = plotArea();
+    const qreal xPad = 10.0;
+    const qreal yPad = 10.0;
+    QRectF r = plotArea().adjusted(xPad, yPad, -xPad, -yPad);
     qreal tx = ((pos.x() - r.left()) / r.width()) * 100.0;
     qreal ty = ((r.bottom() - pos.y()) / r.height()) * 100.0;
     temp = qBound(0, qRound(tx), 100);
@@ -254,48 +261,51 @@ void FanCurveWidget::paintEvent(QPaintEvent *) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing, true);
 
+    const QColor accent(0, 210, 255);
     QRectF plot = plotArea();
+    const QRectF outer = rect().adjusted(2, 2, -2, -2);
 
+    // Card + plot panels, both with softly rounded corners.
     p.setPen(QPen(QColor(36, 43, 53), 1));
     p.setBrush(QColor(18, 21, 26));
-    p.drawRoundedRect(rect().adjusted(2, 2, -2, -2), 6, 6);
+    p.drawRoundedRect(outer, 8, 8);
 
     p.setPen(QPen(QColor(48, 54, 61), 1));
-    p.setBrush(QColor(13, 17, 23));
-    p.drawRect(plot);
+    p.setBrush(QColor(14, 18, 24));
+    p.drawRoundedRect(plot, 6, 6);
 
+    // Grid first, labels second, so the curve never draws over text/grid.
     QFont tickFont = font();
     tickFont.setPointSize(8);
     p.setFont(tickFont);
 
+    const QPen minorGrid(QColor(28, 35, 44, 90), 1, Qt::SolidLine);
+    const QPen majorGrid(QColor(42, 50, 62, 160), 1, Qt::SolidLine);
     for (int duty = 0; duty <= 100; duty += 10) {
         qreal y = plot.bottom() - (duty / 100.0) * plot.height();
-        bool isMajor = (duty % 20 == 0);
-        p.setPen(isMajor ? QPen(QColor(42, 50, 62), 1, Qt::SolidLine)
-                         : QPen(QColor(26, 32, 40), 1, Qt::DotLine));
+        p.setPen((duty % 20 == 0) ? majorGrid : minorGrid);
         p.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y));
-
-        if (isMajor) {
-            p.setPen(QColor(139, 148, 158));
-            QString label = QStringLiteral("%1%").arg(duty);
-            QRectF textRect(0, y - 8, m_leftMargin - 6, 16);
-            p.drawText(textRect, Qt::AlignRight | Qt::AlignVCenter, label);
-        }
     }
-
     for (int temp = 0; temp <= 100; temp += 10) {
         qreal x = plot.left() + (temp / 100.0) * plot.width();
-        bool isMajor = (temp % 20 == 0);
-        p.setPen(isMajor ? QPen(QColor(42, 50, 62), 1, Qt::SolidLine)
-                         : QPen(QColor(26, 32, 40), 1, Qt::DotLine));
+        p.setPen((temp % 20 == 0) ? majorGrid : minorGrid);
         p.drawLine(QPointF(x, plot.top()), QPointF(x, plot.bottom()));
+    }
 
-        if (isMajor) {
-            p.setPen(QColor(139, 148, 158));
-            QString label = QStringLiteral("%1°").arg(temp);
-            QRectF textRect(x - 15, plot.bottom() + 4, 30, 16);
-            p.drawText(textRect, Qt::AlignCenter, label);
-        }
+    p.setPen(QColor(139, 148, 158));
+    for (int duty = 0; duty <= 100; duty += 20) {
+        qreal y = plot.bottom() - (duty / 100.0) * plot.height();
+        QString label = QStringLiteral("%1%").arg(duty);
+        QRectF textRect(0, y - 8, m_leftMargin - 6, 16);
+        p.drawText(textRect, Qt::AlignRight | Qt::AlignVCenter, label);
+    }
+    for (int temp = 0; temp <= 100; temp += 20) {
+        qreal x = plot.left() + (temp / 100.0) * plot.width();
+        QString label = QStringLiteral("%1°").arg(temp);
+        // Shift the edge labels inward so they stay inside the card.
+        qreal lx = qBound(12.0, x - 15.0, plot.right() - 42.0);
+        QRectF textRect(lx, plot.bottom() + 4, 30, 16);
+        p.drawText(textRect, Qt::AlignCenter, label);
     }
 
     QFont titleFont = font();
@@ -303,51 +313,64 @@ void FanCurveWidget::paintEvent(QPaintEvent *) {
     titleFont.setBold(true);
     p.setFont(titleFont);
     p.setPen(QColor(160, 170, 185));
-    p.drawText(QRectF(plot.left(), height() - 16, plot.width(), 16),
+    p.drawText(QRectF(plot.left(), height() - 20, plot.width(), 16),
                Qt::AlignCenter, tr("Temperature (°C)"));
     p.drawText(QRectF(m_leftMargin - 2, 4, plot.width(), 14),
                Qt::AlignLeft, tr("Fan Speed (%)"));
 
     if (m_points.size() < 2) return;
 
-    QPainterPath fillPath;
+    // Curve extended flat to both plot edges; handles sit inside the
+    // border, so the terminal segments end cleanly at the plot edges.
+    QPainterPath curvePath;
     QPointF firstPos = toWidgetPos(m_points.first().temp, m_points.first().duty);
-    fillPath.moveTo(plot.left(), plot.bottom());
-    fillPath.lineTo(plot.left(), firstPos.y());
-    fillPath.lineTo(firstPos);
-    for (int i = 1; i < m_points.size(); ++i) {
-        fillPath.lineTo(toWidgetPos(m_points[i].temp, m_points[i].duty));
-    }
     QPointF lastPos = toWidgetPos(m_points.last().temp, m_points.last().duty);
-    fillPath.lineTo(plot.right(), lastPos.y());
-    fillPath.lineTo(plot.right(), plot.bottom());
-    fillPath.closeSubpath();
-
-    QLinearGradient grad(0, plot.top(), 0, plot.bottom());
-    grad.setColorAt(0.0, QColor(0, 210, 255, 80));
-    grad.setColorAt(1.0, QColor(0, 210, 255, 5));
-    p.setBrush(grad);
-    p.setPen(Qt::NoPen);
-    p.drawPath(fillPath);
-
-    p.setPen(QPen(QColor(0, 210, 255), 3, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-    p.drawLine(QPointF(plot.left(), firstPos.y()), firstPos);
-    for (int i = 0; i < m_points.size() - 1; ++i) {
-        p.drawLine(toWidgetPos(m_points[i].temp, m_points[i].duty),
-                   toWidgetPos(m_points[i + 1].temp, m_points[i + 1].duty));
+    curvePath.moveTo(plot.left(), firstPos.y());
+    curvePath.lineTo(firstPos);
+    for (int i = 1; i < m_points.size(); ++i) {
+        curvePath.lineTo(toWidgetPos(m_points[i].temp, m_points[i].duty));
     }
-    p.drawLine(lastPos, QPointF(plot.right(), lastPos.y()));
+    curvePath.lineTo(plot.right(), lastPos.y());
 
+    // Live operating point first, so editable handles always win ties.
     if (m_liveTemp >= 0) {
         const int curDuty = dutyForTemp(m_liveTemp);
         const QPointF livePos = toWidgetPos(m_liveTemp, curDuty);
 
-        p.setPen(QPen(QColor(0, 210, 255), 2));
-        p.setBrush(QColor(0, 210, 255, 120));
-        p.drawEllipse(livePos, 7, 7);
-        p.setBrush(Qt::white);
-        p.drawEllipse(livePos, 3, 3);
+        p.setPen(QPen(QColor(255, 170, 0, 70), 1, Qt::DashLine));
+        p.drawLine(QPointF(livePos.x(), plot.top()), QPointF(livePos.x(), plot.bottom()));
+        p.drawLine(QPointF(plot.left(), livePos.y()), QPointF(livePos.x(), livePos.y()));
+
+        p.setPen(QPen(QColor(255, 170, 0), 2));
+        p.setBrush(QColor(255, 170, 0, 55));
+        p.drawEllipse(livePos, 9, 9);
+        p.setBrush(QColor(255, 170, 0));
+        p.drawEllipse(livePos, 4, 4);
     }
+
+    // Area fill clipped to the plot, fading to transparent at the bottom.
+    QPainterPath fillPath(curvePath);
+    fillPath.lineTo(plot.right(), plot.bottom());
+    fillPath.lineTo(plot.left(), plot.bottom());
+    fillPath.closeSubpath();
+
+    QLinearGradient grad(0, plot.top(), 0, plot.bottom());
+    grad.setColorAt(0.0, QColor(0, 210, 255, 55));
+    grad.setColorAt(0.55, QColor(0, 210, 255, 28));
+    grad.setColorAt(1.0, QColor(0, 210, 255, 4));
+    p.save();
+    p.setClipRect(plot);
+    p.setBrush(grad);
+    p.setPen(Qt::NoPen);
+    p.drawPath(fillPath);
+
+    // Glow pass then a crisp core line.
+    p.setPen(QPen(QColor(0, 210, 255, 45), 8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.setBrush(Qt::NoBrush);
+    p.drawPath(curvePath);
+    p.setPen(QPen(accent, 2.75, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.drawPath(curvePath);
+    p.restore();
 
     for (int i = 0; i < m_points.size(); ++i) {
         QPointF ptPos = toWidgetPos(m_points[i].temp, m_points[i].duty);
@@ -357,12 +380,12 @@ void FanCurveWidget::paintEvent(QPaintEvent *) {
 
         if (isSelected || isHovered || isDragged) {
             p.setPen(Qt::NoPen);
-            p.setBrush(QColor(0, 210, 255, 90));
-            p.drawEllipse(ptPos, 11, 11);
+            p.setBrush(QColor(0, 210, 255, 70));
+            p.drawEllipse(ptPos, 12, 12);
         }
 
-        p.setPen(QPen(QColor(0, 210, 255), 2));
-        p.setBrush(isSelected ? QColor(200, 240, 255) : Qt::white);
+        p.setPen(QPen(QColor(13, 17, 23), 2));
+        p.setBrush(isSelected ? QColor(200, 240, 255) : QColor(240, 250, 255));
         p.drawEllipse(ptPos, 6, 6);
     }
 
@@ -385,7 +408,7 @@ void FanCurveWidget::paintEvent(QPaintEvent *) {
         if (tipX + tw > plot.right() - 4) tipX = plot.right() - tw - 4;
 
         QRectF tipRect(tipX, tipY, tw, th);
-        p.setPen(QPen(QColor(0, 210, 255), 1.5));
+        p.setPen(QPen(accent, 1.5));
         p.setBrush(QColor(24, 28, 36, 240));
         p.drawRoundedRect(tipRect, 4, 4);
 

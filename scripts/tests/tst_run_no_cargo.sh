@@ -27,7 +27,7 @@ make_tree() {
     printf '%s\n' 'TEMPLATE = app' > "$TMP/app/gui/msi-gc-gui.pro"
     cp "$ROOT/run.sh" "$TMP/run.sh"
 
-    for cmd in find pgrep readlink nohup tail sleep sed dirname basename mkdir chmod touch ln cp; do
+    for cmd in find pgrep readlink nohup tail sleep sed dirname basename mkdir chmod touch ln cp cat; do
         tool_src="$(command -v "$cmd" || true)"
         [ -n "$tool_src" ] && ln -sf "$tool_src" "$TMP/bin/$cmd"
     done
@@ -36,7 +36,8 @@ make_tree() {
 }
 
 run_launcher() {
-    TMP="$TMP" MSI_GC_LOG_DIR="$TMP/logs" HOME="$TMP/home" PATH="$TMP/bin" \
+    TMP="$TMP" MSI_GC_LOG_DIR="$TMP/logs" HOME="$TMP/home" \
+        XDG_DATA_HOME="$TMP/home/.local/share" PATH="$TMP/bin" \
         /usr/bin/bash "$TMP/run.sh" "$@" 2>&1
 }
 
@@ -185,3 +186,19 @@ chmod +x "$TMP/bin/cargo"
 out="$(run_launcher --gui-only)" || fail "--gui-only exited nonzero with nested test change: $out"
 [ ! -f "$TMP/cargo.log" ] || fail "nested test change triggered a CLI rebuild: $out"
 pass "nested crate tests do not trigger CLI rebuilds"
+
+# --- Case 14: GUI launch installs a per-user desktop entry for Wayland/KDE ---
+make_tree
+out="$(run_launcher --gui-only)" || fail "--gui-only exited nonzero: $out"
+GUI_PID="$(printf '%s\n' "$out" | sed -n 's/.*gui: started (pid \([0-9]*\)).*/\1/p')"
+[ -n "$GUI_PID" ] || fail "GUI did not start: $out"
+kill "$GUI_PID" 2>/dev/null || true
+wait "$GUI_PID" 2>/dev/null || true
+GUI_PID=""
+desktop_file="$TMP/home/.local/share/applications/msi-gc.desktop"
+[ -f "$desktop_file" ] || fail "per-user desktop entry was not installed: $desktop_file"
+grep -Fxq "Exec=$TMP/app/gui/build/msi-gc-gui" "$desktop_file" \
+    || fail "desktop entry Exec does not point at the dev GUI binary: $(cat "$desktop_file")"
+grep -Fxq 'Icon=preferences-system' "$desktop_file" \
+    || fail "desktop entry does not use the preferences-system icon: $(cat "$desktop_file")"
+pass "GUI launch installs a per-user desktop entry"
