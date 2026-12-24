@@ -7,7 +7,6 @@
 #include <QTimer>
 #include <QWidget>
 
-class QComboBox;
 class QGridLayout;
 class QGroupBox;
 class QLabel;
@@ -84,7 +83,6 @@ private:
 
     QPlainTextEdit *m_view = nullptr;
     QGroupBox *m_diagnostics = nullptr;
-    QComboBox *m_bus = nullptr;
     QPushButton *m_effectBtns[3] = {nullptr, nullptr, nullptr};
     QColor m_color{64, 0, 0};
     QLabel *m_swatch = nullptr;

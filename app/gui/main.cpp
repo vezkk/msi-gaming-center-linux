@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 // msi-gc-gui: Qt6 control-panel shell for the MSI Gaming Center Linux port.
 // Tabs shell out to the `msi-gc` Rust CLI (see ../crates/cli).
-// Reads are free; writes (LED Apply, LED on/off, HDD LED, Fan Apply) shell out
-// with --allow-writes and the backend still enforces its own WriteGate
-// (root + MSI model match), so they fail closed with a clear message.
+// Writes (LED Apply, LED on/off, HDD LED, Fan Apply) and Super-IO LED status
+// reads elevate via runSudoCli(); other reads are free. The backend still
+// enforces its own WriteGate (root + MSI model match), so writes fail closed
+// with a clear message.
 // Log style: every tab's CLI output area is HIDDEN unless the user enables
 // "Enable logs" in the Settings tab; then the log appears under the buttons.
 
@@ -84,7 +85,9 @@ int main(int argc, char **argv) {
     // privileged write hangs. Failures reach the startup log, and a hidden
     // start is revealed when an apply fails.
     QTimer::singleShot(0, &app, [&window, hidden] {
-        msigcApplySavedHardwareState(&window, hidden);
+        msigcApplySavedHardwareState(&window, hidden, [&window] {
+            QTimer::singleShot(0, &window, [&window] { window.refreshLedState(); });
+        });
     });
 
     // Exit automation (each opt-in via Settings).

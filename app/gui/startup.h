@@ -5,6 +5,8 @@
 #include <QString>
 #include <QStringList>
 
+#include <functional>
+
 class QWidget;
 
 /// True when the GUI was launched by the XDG autostart entry.
@@ -25,6 +27,9 @@ bool msigcShouldRevealWindow(bool hidden, const QStringList &applyOutputs);
 /// Replay the saved LED/fan state to hardware without blocking the GUI thread:
 /// each privileged write runs as a child process with a hard timeout. Failures
 /// reach the startup log, and a hidden start is revealed when an apply fails.
-void msigcApplySavedHardwareState(QWidget *window, bool hidden);
+/// `onFinished` runs after the last replay command (also when the queue is
+/// empty) so the UI can re-read the authoritative hardware state.
+void msigcApplySavedHardwareState(QWidget *window, bool hidden,
+                                  std::function<void()> onFinished = {});
 
 #endif // MSIGC_STARTUP_H

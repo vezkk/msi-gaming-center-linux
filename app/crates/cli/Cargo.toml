@@ -9,6 +9,10 @@ description = "MSI Gaming Center Linux CLI (read-only in v1)"
 name = "msi-gc"
 path = "src/main.rs"
 
+[[bin]]
+name = "msi"
+path = "src/bin/msi.rs"
+
 [dependencies]
 msi-gc-core = { path = "../core" }
 msi-gc-led = { path = "../led" }

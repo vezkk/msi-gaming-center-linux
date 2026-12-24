@@ -86,7 +86,9 @@ _print_instructions() {
 
 ==> msi-gc installed.
     Launch:  msi-gc-gui   (app menu or terminal)
-    CLI:     msi-gc       (reads: no elevation; writes: pkexec msi-gc ...)
+    CLI:     msi          (e.g. msi led red, msi led off, msi fan silent,
+                           msi fan gaming, msi fan full speed, msi HDD led on)
+             msi-gc       (explicit backend; writes: pkexec msi-gc ...)
 
     The GUI never runs as root. Hardware writes (LED, fan, HDD) are
     authorized via Polkit (org.msi_gc.control-hardware). Active desktop

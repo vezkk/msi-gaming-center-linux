@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <memory>
+#include <utility>
 
 #include "../sudohelper.h"
 
@@ -59,16 +60,31 @@ constexpr int kApplyTimeoutMs = 15000;
 // window for the whole sudo timeout, twice on a stale credential.
 class StartupApply : public QObject {
 public:
-    StartupApply(QWidget *window, bool hidden)
-        : QObject(QCoreApplication::instance()), m_window(window), m_hidden(hidden) {
+    StartupApply(QWidget *window, bool hidden, std::function<void()> onFinished)
+        : QObject(QCoreApplication::instance()),
+          m_window(window),
+          m_hidden(hidden),
+          m_onFinished(std::move(onFinished)) {
         QSettings settings = msigcAppSettings();
         if (settings.value(QStringLiteral("start/applyLed"), true).toBool()) {
-            const QString lastRgb = msigcLedLastRgb(QString());
-            if (!lastRgb.isEmpty()) {
-                m_queue.append({QStringLiteral("led"), QStringLiteral("set"),
+            if (msigcLedRgbOn(true)) {
+                const QString lastRgb = msigcLedLastRgb(QString());
+                if (!lastRgb.isEmpty()) {
+                    m_queue.append({QStringLiteral("led"), QStringLiteral("set"),
+                                    QStringLiteral("--bus=superio"),
+                                    QStringLiteral("--rgb=") + lastRgb,
+                                    QStringLiteral("--mode=") + QString::number(msigcLedLastMode(0)),
+                                    QStringLiteral("--allow-writes")});
+                }
+            } else {
+                m_queue.append({QStringLiteral("led"), QStringLiteral("off"),
                                 QStringLiteral("--bus=superio"),
-                                QStringLiteral("--rgb=") + lastRgb,
-                                QStringLiteral("--mode=") + QString::number(msigcLedLastMode(0)),
+                                QStringLiteral("--allow-writes")});
+            }
+            if (msigcSharedLedSettings().contains(QStringLiteral("led/hddOn"))) {
+                m_queue.append({QStringLiteral("led"), QStringLiteral("hdd"),
+                                msigcLedHddOn(true) ? QStringLiteral("--on")
+                                                    : QStringLiteral("--off"),
                                 QStringLiteral("--allow-writes")});
             }
         }
@@ -173,11 +189,13 @@ private:
             }
         }
         if (anyFailure && m_hidden && m_window) m_window->show();
+        if (m_onFinished) m_onFinished();
         deleteLater();
     }
 
     QPointer<QWidget> m_window;
     bool m_hidden;
+    std::function<void()> m_onFinished;
     QList<QStringList> m_queue;
     QStringList m_outputs;
     QProcess *m_proc = nullptr;
@@ -187,7 +205,8 @@ private:
 
 } // namespace
 
-void msigcApplySavedHardwareState(QWidget *window, bool hidden) {
-    auto *apply = new StartupApply(window, hidden);
+void msigcApplySavedHardwareState(QWidget *window, bool hidden,
+                                  std::function<void()> onFinished) {
+    auto *apply = new StartupApply(window, hidden, std::move(onFinished));
     apply->start();
 }

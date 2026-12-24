@@ -65,11 +65,13 @@ sudo dnf install ./msi-gc-<version>-1.fc44.x86_64.rpm
 
 Then launch `msi-gc-gui` from your application menu or a terminal. Packages
 install an XDG autostart entry at `/etc/xdg/autostart/msi-gc.desktop`, so the
-panel starts hidden at login and applies saved settings.
+panel starts hidden at login and applies saved settings. From a terminal,
+`msi` accepts shorthand commands such as `msi led red`, `msi led off`,
+`msi HDD led on`, `msi fan silent`, `msi fan gaming`, and `msi fan full speed`.
 
 ## What gets installed
 
-- `/usr/bin/msi-gc` and `/usr/bin/msi-gc-gui`
+- `/usr/bin/msi`, `/usr/bin/msi-gc` and `/usr/bin/msi-gc-gui`
 - Vendor XML fixtures under `/usr/share/msi-gaming-center/fixtures`
 - Menu entry `/usr/share/applications/msi-gc.desktop`
 - Login autostart entry `/etc/xdg/autostart/msi-gc.desktop`
@@ -93,8 +95,8 @@ panel starts hidden at login and applies saved settings.
 
 `app/dist/install.sh` is kept for development and testing only. It is **not**
 a supported install route and is not covered by release CI. It expects
-already-built binaries at `app/target/release/msi-gc` and
-`app/gui/build/msi-gc-gui`, and it installs wrapper scripts plus a per-user
+already-built binaries at `app/target/release/msi`, `app/target/release/msi-gc`
+and `app/gui/build/msi-gc-gui`, and it installs wrapper scripts plus a per-user
 passwordless sudo rule instead of Polkit. Prefer a native package from GitHub
 Releases.
 

@@ -21,9 +21,10 @@ mkdir -p "$fake/scripts" \
   "$fake/app/packaging/polkit" "$fake/app/packaging/systemd" \
   "$fake/app/udev" "$fake/app/docs"
 
+printf '%s\n' '#!/bin/sh' 'exit 0' > "$fake/app/target/release/msi"
 printf '%s\n' '#!/bin/sh' 'exit 0' > "$fake/app/target/release/msi-gc"
 printf '%s\n' '#!/bin/sh' 'exit 0' > "$fake/app/gui/build/msi-gc-gui"
-chmod +x "$fake/app/target/release/msi-gc" "$fake/app/gui/build/msi-gc-gui"
+chmod +x "$fake/app/target/release/msi" "$fake/app/target/release/msi-gc" "$fake/app/gui/build/msi-gc-gui"
 
 for f in fanconfig.xml gamingprofile.xml supports.xml; do
   printf '<fixture/>\n' > "$fake/app/fixtures/$f"
@@ -61,6 +62,7 @@ fi
 
 # --- Staged paths (exact Interfaces layout) ---
 for rel in \
+  usr/bin/msi \
   usr/bin/msi-gc \
   usr/bin/msi-gc-gui \
   usr/share/msi-gaming-center/fixtures/fanconfig.xml \
@@ -79,6 +81,7 @@ do
   [ -f "$out/$rel" ] || fail "staging did not install $rel"
 done
 
+[ -x "$out/usr/bin/msi" ] 2>/dev/null || fail "staged msi is not executable"
 [ -x "$out/usr/bin/msi-gc" ] 2>/dev/null || fail "staged msi-gc is not executable"
 [ -x "$out/usr/bin/msi-gc-gui" ] 2>/dev/null || fail "staged msi-gc-gui is not executable"
 grep -Fxq 'nct6775' "$out/usr/lib/modules-load.d/msi-gc.conf" 2>/dev/null \
@@ -221,6 +224,8 @@ install_file="$ROOT/app/packaging/debian/msi-gc.install"
 if grep -Eq '^[[:space:]]*/' "$install_file"; then
   fail 'debian/msi-gc.install contains an absolute source path'
 fi
+grep -Fq 'app/target/release/msi usr/bin' "$install_file" \
+  || fail 'debian/msi-gc.install does not install the staged msi CLI'
 grep -Fq 'app/target/release/msi-gc usr/bin' "$install_file" \
   || fail 'debian/msi-gc.install does not install the staged CLI'
 grep -Fq 'app/gui/build/msi-gc-gui usr/bin' "$install_file" \

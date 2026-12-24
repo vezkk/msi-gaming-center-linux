@@ -479,7 +479,7 @@ impl Sio {
         gate.check("led.superio.write").map_err(SioError::Safety)?;
         self.bank_select().map_err(SioError::Io)?;
         self.outb(PORT_INDEX, 0x22).map_err(SioError::Io)?;
-        self.outb(PORT_DATA, if on { 0 } else { 128 })
+        self.outb(PORT_DATA, hdd_led_reg_value(on))
             .map_err(SioError::Io)?;
         self.bank_restore().map_err(SioError::Io)?;
         Ok(())
@@ -522,7 +522,7 @@ impl Sio {
         let sw_control = (reg0 & 0x10) == 0;
         let output_enabled = (reg0 & 0x08) != 0;
         let mode = reg0 & 0x03;
-        let hdd_led_enabled = (reg22 & 0x80) == 0;
+        let hdd_led_enabled = hdd_led_enabled_from_reg(reg22);
 
         Ok(SioLedStatus {
             engine_enabled,
@@ -636,6 +636,21 @@ impl Sio {
 /// Bit operation from vendor `EnableSWControl`: clear bit 4 of bank-8 reg 0.
 pub fn sw_control_cleared(val: u8) -> u8 {
     val & 0xEF
+}
+
+/// Bank-8 reg 0x22 value for the requested HDD activity LED state
+/// (0 = enabled, bit 7 = disable).
+pub fn hdd_led_reg_value(on: bool) -> u8 {
+    if on {
+        0
+    } else {
+        0x80
+    }
+}
+
+/// True when bank-8 reg 0x22 reports the HDD activity LED enabled (bit 7 clear).
+pub fn hdd_led_enabled_from_reg(val: u8) -> bool {
+    (val & 0x80) == 0
 }
 
 /// Effect/mode selector from vendor `SWControl_SwitchMode`: keep bits
@@ -966,6 +981,16 @@ mod tests {
         assert!(snap.table.iter().all(|&b| b == 0xAB));
         assert_eq!(snap.flag, 0xAB);
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn hdd_led_reg_state_roundtrip() {
+        assert_eq!(hdd_led_reg_value(true), 0x00);
+        assert_eq!(hdd_led_reg_value(false), 0x80);
+        assert!(hdd_led_enabled_from_reg(0x00));
+        assert!(hdd_led_enabled_from_reg(0x7F));
+        assert!(!hdd_led_enabled_from_reg(0x80));
+        assert!(!hdd_led_enabled_from_reg(0xA8));
     }
 
     #[test]

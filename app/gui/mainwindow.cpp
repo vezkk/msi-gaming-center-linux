@@ -52,6 +52,10 @@ SettingsTab *MainWindow::settingsTab() {
     return m_settings;
 }
 
+void MainWindow::refreshLedState() {
+    if (m_led) m_led->syncFromExternalState();
+}
+
 void MainWindow::onTabChanged(int index) {
     if (index == 1) ensureLedTab();
     else if (index == 2) ensureSettingsTab();

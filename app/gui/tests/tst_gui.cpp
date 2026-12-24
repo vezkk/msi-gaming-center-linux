@@ -388,6 +388,65 @@ private slots:
         msigcSetLedLast(origLed, msigcLedLastMode());
     }
 
+    void testStartupApplyHonorsSavedPowerStates() {
+        QSettings s = msigcAppSettings();
+        const QVariant origApplyLed = s.value(QStringLiteral("start/applyLed"));
+        const QVariant origApplyFan = s.value(QStringLiteral("start/applyFan"));
+        const QString origRgb = msigcLedLastRgb();
+        const int origMode = msigcLedLastMode();
+        const bool origRgbOn = msigcLedRgbOn();
+        const bool origHddOn = msigcLedHddOn();
+        {
+            LedCliStub stub;
+            qputenv("MSI_GC_DEV_AUTH", "/bin/false"); // no cached password: sudo -n
+            s.setValue(QStringLiteral("start/applyLed"), true);
+            s.setValue(QStringLiteral("start/applyFan"), false);
+            s.sync();
+            msigcSetLedLast(QStringLiteral("#ffff00"), 0);
+            msigcSetLedRgbOn(false);
+            msigcSetLedHddOn(false);
+            {
+                QWidget window;
+                bool finished = false;
+                msigcApplySavedHardwareState(&window, false, [&finished] { finished = true; });
+                QTRY_VERIFY_WITH_TIMEOUT(finished, 5000);
+                const QString calls = stub.calls();
+                QVERIFY2(calls.contains(QStringLiteral("led off")), qPrintable(calls));
+                QVERIFY2(calls.contains(QStringLiteral("led hdd --off")), qPrintable(calls));
+                QVERIFY2(!calls.contains(QStringLiteral("--rgb=ffff00")), qPrintable(calls));
+                QVERIFY2(!calls.contains(QStringLiteral("fan apply")), qPrintable(calls));
+            }
+        }
+        msigcSetLedLast(origRgb, origMode);
+        msigcSetLedRgbOn(origRgbOn);
+        msigcSetLedHddOn(origHddOn);
+        if (origApplyLed.isValid()) s.setValue(QStringLiteral("start/applyLed"), origApplyLed);
+        else s.remove(QStringLiteral("start/applyLed"));
+        if (origApplyFan.isValid()) s.setValue(QStringLiteral("start/applyFan"), origApplyFan);
+        else s.remove(QStringLiteral("start/applyFan"));
+        s.sync();
+    }
+
+    void testStartupApplyNotifiesFinishedWithEmptyQueue() {
+        QSettings s = msigcAppSettings();
+        const QVariant origApplyLed = s.value(QStringLiteral("start/applyLed"));
+        const QVariant origApplyFan = s.value(QStringLiteral("start/applyFan"));
+        s.setValue(QStringLiteral("start/applyLed"), false);
+        s.setValue(QStringLiteral("start/applyFan"), false);
+        s.sync();
+        {
+            QWidget window;
+            bool finished = false;
+            msigcApplySavedHardwareState(&window, false, [&finished] { finished = true; });
+            QTRY_VERIFY_WITH_TIMEOUT(finished, 5000);
+        }
+        if (origApplyLed.isValid()) s.setValue(QStringLiteral("start/applyLed"), origApplyLed);
+        else s.remove(QStringLiteral("start/applyLed"));
+        if (origApplyFan.isValid()) s.setValue(QStringLiteral("start/applyFan"), origApplyFan);
+        else s.remove(QStringLiteral("start/applyFan"));
+        s.sync();
+    }
+
     // --- ToggleSwitch Tests ---
     void testToggleSwitchDefaults() {
         ToggleSwitch sw;
@@ -791,6 +850,58 @@ private slots:
             QCOMPARE(stub.calls().count(QStringLiteral("led set")), before + 1);
         }
         msigcSetLedLast(oldRgb, oldMode);
+    }
+
+    void testLedStatusQueryParsesElevatedHardwareState() {
+        const QString oldRgb = msigcLedLastRgb();
+        const int oldMode = msigcLedLastMode();
+        const bool oldRgbOn = msigcLedRgbOn();
+        const bool oldHddOn = msigcLedHddOn();
+        {
+            LedCliStub stub(true, QStringLiteral(
+                "bus=superio rgb_on=true mode=2 rgb=112233 hdd_on=true reg0=0xa8 reg22=0x00"));
+            qputenv("MSI_GC_DEV_AUTH", "/bin/false"); // no cached password: sudo -n
+            const MsigcLedStatus status = msigcQueryLedStatus();
+            QVERIFY(status.valid);
+            QVERIFY(status.rgbOn);
+            QVERIFY(status.hddOn);
+            QCOMPARE(status.mode, 2);
+            QCOMPARE(status.color, QColor(0x11, 0x22, 0x33));
+            const QString calls = stub.calls();
+            QVERIFY2(calls.contains(QStringLiteral("sudo ")), qPrintable(calls));
+            QVERIFY2(calls.contains(QStringLiteral("led status")), qPrintable(calls));
+        }
+        msigcSetLedLast(oldRgb, oldMode);
+        msigcSetLedRgbOn(oldRgbOn);
+        msigcSetLedHddOn(oldHddOn);
+    }
+
+    void testLedStatusOffPreservesSavedColorAndEffect() {
+        const QString oldRgb = msigcLedLastRgb();
+        const int oldMode = msigcLedLastMode();
+        const bool oldRgbOn = msigcLedRgbOn();
+        const bool oldHddOn = msigcLedHddOn();
+        {
+            LedCliStub stub(true, QStringLiteral(
+                "bus=superio rgb_on=false mode=0 rgb=000000 hdd_on=true reg0=0x28 reg22=0x00"));
+            qputenv("MSI_GC_DEV_AUTH", "/bin/false"); // no cached password: sudo -n
+            msigcSetLedLast(QStringLiteral("#ffff00"), 2);
+            msigcSetLedRgbOn(false);
+            msigcSetLedHddOn(true);
+            LedTab tab;
+            QTest::qWait(100);
+            QCOMPARE(msigcLedLastRgb(), QStringLiteral("#ffff00"));
+            QCOMPARE(msigcLedLastMode(), 2);
+            auto *hex = tab.findChild<QLabel *>(QStringLiteral("ledHex"));
+            QVERIFY(hex != nullptr);
+            QCOMPARE(hex->text(), QStringLiteral("#ffff00"));
+            QCOMPARE(tab.currentMode(), 2);
+            QVERIFY(!tab.rgbToggle()->isChecked());
+            QVERIFY(tab.hddToggle()->isChecked());
+        }
+        msigcSetLedLast(oldRgb, oldMode);
+        msigcSetLedRgbOn(oldRgbOn);
+        msigcSetLedHddOn(oldHddOn);
     }
 
     void testLedStatusSyncDoesNotLoopOnOwnWrites() {

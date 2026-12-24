@@ -5,7 +5,6 @@
 
 #include <QApplication>
 #include <QColorDialog>
-#include <QComboBox>
 #include <QDebug>
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -102,17 +101,9 @@ LedTab::LedTab(QWidget *parent) : QWidget(parent) {
     colourRow->addStretch();
     colourLayout->addLayout(colourRow);
 
-    // Device and effect live together: one row, one button system.
+    // Effect lives on its own row; this board uses the Super-IO path only.
     auto *modeRow = new QHBoxLayout();
     modeRow->setSpacing(6);
-    auto *busLabel = new QLabel(tr("Bus:"), colour);
-    m_bus = new QComboBox(colour);
-    m_bus->addItem(QStringLiteral("superio")); // this PC's Super-IO path
-    m_bus->addItem(QStringLiteral("hid"));     // MCU LED-bar boards
-    busLabel->setBuddy(m_bus);
-    modeRow->addWidget(busLabel);
-    modeRow->addWidget(m_bus);
-    modeRow->addSpacing(6);
     modeRow->addWidget(new QLabel(tr("Effect:"), colour));
 
     static const struct {
@@ -243,7 +234,7 @@ void LedTab::setEffectMode(int mode) {
 }
 
 void LedTab::syncFromExternalState() {
-    const MsigcLedStatus status = msigcQueryLedStatus(m_bus ? m_bus->currentText() : QStringLiteral("superio"));
+    const MsigcLedStatus status = msigcQueryLedStatus(QStringLiteral("superio"));
     updateToggleStyle(m_rgbToggle, m_rgbState, status.rgbOn);
     updateToggleStyle(m_hddToggle, m_hddState, status.hddOn);
     if (status.color.isValid() && status.color != QColor(0, 0, 0)) {
@@ -254,8 +245,11 @@ void LedTab::syncFromExternalState() {
             setColor(last);
         }
     }
-    if (status.mode >= 0 && status.mode <= 2) {
-        setEffectMode(status.mode);
+    // Off parks the hardware mode at static; keep the saved effect so turning
+    // the lights back on restores what the user last had.
+    const int mode = (status.valid && status.rgbOn) ? status.mode : msigcLedLastMode();
+    if (mode >= 0 && mode <= 2) {
+        setEffectMode(mode);
     }
     // External state is authoritative. Without this, a later write of the
     // previously applied colour would be suppressed as "(no change)" while
@@ -355,18 +349,11 @@ void LedTab::toggleRgb(bool on) {
     m_applyTimer.stop();
     msigcLog("toggleRgb", on ? "clicked ON" : "clicked OFF");
     QString out;
-    const bool superio = (m_bus->currentText() == QStringLiteral("superio"));
     if (on) {
         out = applyNow(m_color, currentMode(), /*force=*/true);
-    } else if (superio) {
+    } else {
         out = msigcRunSudoCli({QStringLiteral("led"), QStringLiteral("off"),
                                QStringLiteral("--bus=superio"), QStringLiteral("--allow-writes")}, this);
-    } else {
-        QStringList a = {QStringLiteral("led"), QStringLiteral("set"),
-                         QStringLiteral("--bus=hid"),
-                         QStringLiteral("--rgb=000000"),
-                         QStringLiteral("--allow-writes")};
-        out = msigcRunSudoCli(a, this);
     }
     const bool ok = out.startsWith(QStringLiteral("superio led"))
         || out.startsWith(QStringLiteral("led report sent"));
@@ -795,12 +782,10 @@ QString LedTab::applyNow(const QColor &c, int mode, bool force) {
     if (!force && key == m_lastAppliedKey) return QStringLiteral("(no change)");
     m_lastAppliedKey = key;
     QStringList a = {QStringLiteral("led"), QStringLiteral("set"),
-                     QStringLiteral("--bus=") + m_bus->currentText(),
-                     QStringLiteral("--rgb=") + rgbHex()};
-    if (m_bus->currentText() == QStringLiteral("superio")) {
-        a += QStringLiteral("--mode=") + QString::number(mode);
-    }
-    a += QStringLiteral("--allow-writes");
+                     QStringLiteral("--bus=superio"),
+                     QStringLiteral("--rgb=") + rgbHex(),
+                     QStringLiteral("--mode=") + QString::number(mode),
+                     QStringLiteral("--allow-writes")};
     const QString out = msigcRunSudoCli(a, this);
     const bool ok = out.startsWith(QStringLiteral("superio led"))
         || out.startsWith(QStringLiteral("led report sent"));
