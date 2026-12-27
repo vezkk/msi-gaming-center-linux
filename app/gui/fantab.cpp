@@ -63,13 +63,15 @@ FanTab::FanTab(QWidget *parent) : QWidget(parent) {
     }
     telemetryRow->addWidget(m_cpuLabel);
     telemetryRow->addWidget(m_fanLabel);
-    telemetryRow->addStretch();
-    layout->addLayout(telemetryRow);
+    telemetryRow->addSpacing(12);
 
-    // Hardware status feedback; styled only once there is a message to show.
+    // Hardware status feedback sits beside the CPU/Fan readouts; styled only
+    // once there is a message to show.
     m_hwStatus = new QLabel(this);
     m_hwStatus->hide();
-    layout->addWidget(m_hwStatus);
+    telemetryRow->addWidget(m_hwStatus);
+    telemetryRow->addStretch();
+    layout->addLayout(telemetryRow);
 
     // --- Row 4: CLI Output / Log Console ---
     // Created only when logs are enabled; see ensureLogView().
@@ -178,7 +180,7 @@ void FanTab::onApplyFinished(int exitCode, QProcess::ExitStatus exitStatus) {
     if (m_view) m_view->appendPlainText(out.isEmpty() ? err : out);
     if (out.contains(QStringLiteral("fan apply ok"))) {
         m_hwStatus->setStyleSheet(QStringLiteral("font-weight: bold; color: #00ff88; padding: 4px 8px; background-color: #1a221a; border: 1px solid #2e442e; border-radius: 4px;"));
-        m_hwStatus->setText(tr("✓ Hardware curve applied (7 points written to NCT6685D Bank 11)"));
+        m_hwStatus->setText(tr("✓ Hardware curve applied"));
         m_hwStatus->show();
     } else if (isAuthorizationError(out) || isAuthorizationError(err) ||
                (out.isEmpty() && !err.isEmpty()) || (out.startsWith(QStringLiteral("error:")))) {
