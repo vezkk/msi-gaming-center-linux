@@ -337,10 +337,6 @@ void FanCurveWidget::paintEvent(QPaintEvent *) {
         const int curDuty = dutyForTemp(m_liveTemp);
         const QPointF livePos = toWidgetPos(m_liveTemp, curDuty);
 
-        p.setPen(QPen(QColor(255, 170, 0, 70), 1, Qt::DashLine));
-        p.drawLine(QPointF(livePos.x(), plot.top()), QPointF(livePos.x(), plot.bottom()));
-        p.drawLine(QPointF(plot.left(), livePos.y()), QPointF(livePos.x(), livePos.y()));
-
         p.setPen(QPen(QColor(255, 170, 0), 2));
         p.setBrush(QColor(255, 170, 0, 55));
         p.drawEllipse(livePos, 9, 9);
